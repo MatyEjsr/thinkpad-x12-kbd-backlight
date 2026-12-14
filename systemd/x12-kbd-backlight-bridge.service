@@ -1,0 +1,13 @@
+[Unit]
+Description=ThinkPad X12 Detachable Folio Keyboard Backlight Bridge
+After=upower.service
+Wants=upower.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/libexec/x12-kbd-backlight-bridge.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

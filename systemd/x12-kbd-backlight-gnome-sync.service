@@ -1,0 +1,13 @@
+[Unit]
+Description=Sync UPower keyboard backlight state to GNOME Settings Daemon
+PartOf=graphical-session.target
+After=graphical-session.target org.gnome.SettingsDaemon.Power.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/libexec/x12-kbd-backlight-gnome-sync.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
