@@ -50,13 +50,21 @@ Relevant vendor collections from `/sys/bus/hid/devices/0003:17EF:60FE.0003/repor
    - Writing `[0x09, 0xC4, <0|1|2>]` from the host **also causes the folio firmware to emit Input Report `03 10 00 18` immediately afterward**.
    - Because `hid-lenovo` currently translates every `03 10 00 18` into `KEY_KBDILLUMTOGGLE`, host writes trigger GNOME `gsd-media-keys` -> `gsd-power.Keyboard.Toggle()`, which fights the host-requested brightness level unless `KEY_KBDILLUMTOGGLE` is suppressed or replaced by `led_classdev_notify_brightness_hw_changed()`.
 
-## Proposed Upstream Fix
+## Proposed Upstream Fix (RFC Patch Series)
 
-1. **`drivers/hid/hid-lenovo.c`:**
-   - For `USB_DEVICE_ID_LENOVO_X12_TAB` (`0x60fe`), register a `::kbd_backlight` LED class device (`max_brightness = 2`, `LED_BRIGHT_HW_CHANGED`) backed by Output Report `[0x09, 0xC4, brightness]` and initial read via `HIDIOCGFEATURE` (`0xC4`).
-   - On receiving `TP_X12_RAW_HOTKEY_FN_SPACE` (`0x18001003`), read `0xC4` (ignoring echoes immediately following a host write) and call `led_classdev_notify_brightness_hw_changed()` instead of emitting a duplicate `KEY_KBDILLUMTOGGLE` event (since the firmware already performs the toggle in hardware).
-2. **`drivers/platform/x86/lenovo/thinkpad_acpi.c`:**
-   - Avoid registering the non-functional `tpacpi::kbd_backlight` LED on `ThinkPad X12 Detachable Gen 1` (or where the folio keyboard handles backlight over USB HID), so `upowerd` automatically binds `/org/freedesktop/UPower/KbdBacklight` to the `hid-lenovo` LED device.
+Ready-to-apply `git format-patch` RFC patches generated against `torvalds/linux` master (`0c2bc7e77f8a46125d6da37a048612fe7dd4be24`) are included in [`rfc-patches/`](rfc-patches/):
+
+1. **[`0001-HID-lenovo-Add-keyboard-backlight-LED-support-for-Th.patch`](rfc-patches/0001-HID-lenovo-Add-keyboard-backlight-LED-support-for-Th.patch)** (`drivers/hid/hid-lenovo.c`):
+   - Registers `::kbd_backlight` LED class device (`max_brightness = 2`, `LED_HW_PLUGGABLE | LED_BRIGHT_HW_CHANGED`) for `USB_DEVICE_ID_LENOVO_X12_TAB` when Feature Report `0xC4` is present, backed by Output Report `[0x09, 0xC4, brightness]` and `HIDIOCGFEATURE` (`0xC4`) readback.
+   - On `TP_X12_RAW_HOTKEY_FN_SPACE` (`0x18001003`), suppresses duplicate `KEY_KBDILLUMTOGGLE` and schedules a delayed work read of `0xC4` to emit `led_classdev_notify_brightness_hw_changed()`, ignoring the immediate firmware echo window after host writes.
+2. **[`0002-platform-x86-thinkpad_acpi-Disable-non-functional-kb.patch`](rfc-patches/0002-platform-x86-thinkpad_acpi-Disable-non-functional-kb.patch)** (`drivers/platform/x86/lenovo/thinkpad_acpi.c`):
+   - Adds a DMI quirk (`ThinkPad X12 Detachable Gen 1`) to `kbdlight_is_supported()` so `thinkpad_acpi` skips registering the non-functional `tpacpi::kbd_backlight` ACPI stub and `upowerd` binds to the `hid-lenovo` LED device instead.
+
+Apply to a Linux kernel git checkout, or attach [`rfc-patches/`](rfc-patches/) to a https://bugzilla.kernel.org report / submit with `git send-email` (see [`0000-cover-letter.patch`](rfc-patches/0000-cover-letter.patch) for recipients):
+
+```bash
+git am rfc-patches/0001-*.patch rfc-patches/0002-*.patch
+```
 
 ## Userspace Workaround
 

@@ -1,0 +1,60 @@
+From 856cb2bdca9c220b6410fb201afc876cc3bc4ed6 Mon Sep 17 00:00:00 2001
+From: MatyEjsr <matyduchaj@gmail.com>
+Date: Mon, 14 Dec 2026 08:43:12 +0100
+Subject: [RFC PATCH 0/2] Support ThinkPad X12 Detachable Gen 1 folio keyboard backlight
+
+This RFC series adds native Linux kernel support for controlling and
+monitoring the keyboard backlight on the Lenovo ThinkPad X12 Detachable
+Gen 1 (20UWS07K00, BIOS R1GET65W 1.40, EC R1GHT40W) with its detachable
+USB HID folio keyboard (17ef:60fe, Darfon Thinkpad X12 Detachable Gen 1
+Folio case -1).
+
+Currently, thinkpad_acpi registers /sys/class/leds/tpacpi::kbd_backlight
+because ACPI MLCG indicates support, but writing to it does not affect
+the physical folio keyboard LEDs. Meanwhile, hid-lenovo binds to the
+folio keyboard and handles Fn+Space (0x18001003) as KEY_KBDILLUMTOGGLE,
+but does not expose the folio keyboard's own backlight LED via
+/sys/class/leds/.
+
+Reverse-engineering on 0003:17EF:60FE.0003 (input1) confirmed:
+  - Feature Report 0xC4 (2 bytes) reads [0xC4, level] (0=off, 1=low, 2=high).
+  - Output Report 0x09 [0x09, 0xC4, level] sets the physical backlight.
+  - Pressing Fn+Space toggles the backlight in firmware and emits
+    0x18001003 (TP_X12_RAW_HOTKEY_FN_SPACE). Host Output Report 0x09
+    writes also cause the firmware to echo 0x18001003 immediately after.
+
+Note on testing (RFC):
+  - The HID protocol (Feature Report 0xC4 read, Output Report 09 c4 00/01/02
+    write, and 0x18001003 firmware echo behavior) has been verified on
+    real hardware via a userspace hidraw bridge:
+    https://github.com/MatyEjsr/thinkpad-x12-kbd-backlight
+  - These kernel patches apply cleanly onto torvalds/linux master
+    (base-commit: 0c2bc7e77f8a46125d6da37a048612fe7dd4be24) via
+    `git apply --check`, and still need a full kernel tree build and
+    on-hardware kernel test.
+
+Suggested recipients for `git send-email`:
+  To: Jiri Kosina <jikos@kernel.org>
+  To: Benjamin Tissoires <bentiss@kernel.org>
+  To: Hans de Goede <hdegoede@redhat.com>
+  To: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+  Cc: Mark Pearson <mpearson-lenovo@squebb.ca>
+  Cc: Vishnu Sankar <vishnuocv@gmail.com>
+  Cc: linux-input@vger.kernel.org
+  Cc: platform-driver-x86@vger.kernel.org
+  Cc: linux-kernel@vger.kernel.org
+
+base-commit: 0c2bc7e77f8a46125d6da37a048612fe7dd4be24
+
+MatyEjsr (2):
+  HID: lenovo: Add keyboard backlight LED support for ThinkPad X12 Tab
+  platform/x86: thinkpad_acpi: Disable non-functional kbdlight on
+    ThinkPad X12 Detachable Gen 1
+
+ drivers/hid/hid-lenovo.c                    | 157 ++++++++++++++++++++
+ drivers/platform/x86/lenovo/thinkpad_acpi.c |  16 +-
+ 2 files changed, 172 insertions(+), 1 deletion(-)
+
+-- 
+2.43.0
+

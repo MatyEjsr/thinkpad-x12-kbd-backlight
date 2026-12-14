@@ -1,0 +1,54 @@
+From 856cb2bdca9c220b6410fb201afc876cc3bc4ed6 Mon Sep 17 00:00:00 2001
+From: MatyEjsr <matyduchaj@gmail.com>
+Date: Mon, 14 Dec 2026 08:43:05 +0100
+Subject: [RFC PATCH 2/2] platform/x86: thinkpad_acpi: Disable non-functional
+ kbdlight on ThinkPad X12 Detachable Gen 1
+
+On the Lenovo ThinkPad X12 Detachable Gen 1 (product family
+"ThinkPad X12 Detachable Gen 1"), ACPI MLCG reports keyboard backlight
+support, causing thinkpad_acpi to expose tpacpi::kbd_backlight. However,
+the detachable USB HID folio keyboard (17ef:60fe) does not respond to
+ACPI EC backlight writes; its backlight is controlled over USB HID.
+
+Skip registering tpacpi::kbd_backlight on ThinkPad X12 Detachable Gen 1
+so userspace power daemons (such as upowerd) bind to the hid-lenovo
+keyboard backlight LED device instead of the non-functional ACPI stub.
+
+Signed-off-by: MatyEjsr <matyduchaj@gmail.com>
+---
+ drivers/platform/x86/lenovo/thinkpad_acpi.c | 16 +++++++++++++++-
+ 1 file changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/platform/x86/lenovo/thinkpad_acpi.c b/drivers/platform/x86/lenovo/thinkpad_acpi.c
+index 4f81855..54ab84c 100644
+--- a/drivers/platform/x86/lenovo/thinkpad_acpi.c
++++ b/drivers/platform/x86/lenovo/thinkpad_acpi.c
+@@ -5135,10 +5135,24 @@ static int kbdlight_get_level(void)
+ 	return status & 0x3;
+ }
+ 
+-static bool kbdlight_is_supported(void)
++static const struct dmi_system_id kbdlight_not_supported_list[] __initconst = {
++	{
++		.ident = "ThinkPad X12 Detachable Gen 1",
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "LENOVO"),
++			DMI_MATCH(DMI_PRODUCT_FAMILY, "ThinkPad X12 Detachable Gen 1"),
++		},
++	},
++	{}
++};
++
++static bool __init kbdlight_is_supported(void)
+ {
+ 	int status = 0;
+ 
++	if (dmi_check_system(kbdlight_not_supported_list))
++		return false;
++
+ 	if (!hkey_handle)
+ 		return false;
+ 
+-- 
+2.43.0
+

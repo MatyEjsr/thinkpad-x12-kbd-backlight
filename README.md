@@ -10,7 +10,33 @@ On the ThinkPad X12 Detachable Gen 1 under Linux:
 2. As a result, clicking the **Keyboard** backlight toggle (`Off` / `Low` / `High`) in GNOME Quick Settings updates `tpacpi::kbd_backlight/brightness`, leaving the physical keyboard dark.
 3. Meanwhile, `hid-lenovo` binds to `0003:17EF:60FE.0003` (`input1`), exposes `mute`, `micmute`, and `fn_lock`, and maps `Fn + Space` (`03 10 00 18`) to `KEY_KBDILLUMTOGGLE`, but does not yet expose the folio keyboard's own backlight LED via `/sys/class/leds/`.
 
-See [UPSTREAM_BUG_REPORT.md](UPSTREAM_BUG_REPORT.md) for the full kernel bug report and proposed upstream fix for `drivers/hid/hid-lenovo.c` and `drivers/platform/x86/lenovo/thinkpad_acpi.c`.
+See [UPSTREAM_BUG_REPORT.md](UPSTREAM_BUG_REPORT.md) for the full kernel bug report and [rfc-patches/](rfc-patches/) for the upstream Linux kernel RFC patch series targeting `drivers/hid/hid-lenovo.c` and `drivers/platform/x86/lenovo/thinkpad_acpi.c`.
+
+## Upstream Kernel RFC Patches (`rfc-patches/`)
+
+Generated against `torvalds/linux` master (`0c2bc7e77f8a46125d6da37a048612fe7dd4be24`):
+
+- [0000-cover-letter.patch](rfc-patches/0000-cover-letter.patch) — Cover letter, testing notes, and maintainer/mailing-list recipients
+- [0001-HID-lenovo-Add-keyboard-backlight-LED-support-for-Th.patch](rfc-patches/0001-HID-lenovo-Add-keyboard-backlight-LED-support-for-Th.patch) — Adds `::kbd_backlight` LED support (`0xC4` / Output Report `0x09`) and `LED_BRIGHT_HW_CHANGED` sync in `drivers/hid/hid-lenovo.c`
+- [0002-platform-x86-thinkpad_acpi-Disable-non-functional-kb.patch](rfc-patches/0002-platform-x86-thinkpad_acpi-Disable-non-functional-kb.patch) — Disables the non-functional `tpacpi::kbd_backlight` ACPI stub on ThinkPad X12 Detachable Gen 1 in `drivers/platform/x86/lenovo/thinkpad_acpi.c`
+
+Apply and compile-test against a Linux kernel tree:
+
+```bash
+git am /path/to/thinkpad-x12-kbd-backlight/rfc-patches/0001-*.patch /path/to/thinkpad-x12-kbd-backlight/rfc-patches/0002-*.patch
+```
+
+Or send upstream via `git send-email` (or attach the patches to a report at https://bugzilla.kernel.org):
+
+```bash
+git send-email \
+  --to=jikos@kernel.org --to=bentiss@kernel.org \
+  --to=hdegoede@redhat.com --to=ilpo.jarvinen@linux.intel.com \
+  --cc=mpearson-lenovo@squebb.ca --cc=vishnuocv@gmail.com \
+  --cc=linux-input@vger.kernel.org --cc=platform-driver-x86@vger.kernel.org \
+  --cc=linux-kernel@vger.kernel.org \
+  rfc-patches/*.patch
+```
 
 ## Reverse-Engineered HID Protocol (`0003:17EF:60FE.0003`, `input1`)
 
